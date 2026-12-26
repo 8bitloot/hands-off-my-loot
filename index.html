@@ -34,10 +34,13 @@ button:focus-visible{outline:calc(var(--z)*3) solid #fff;outline-offset:calc(var
 table{width:100%;border-collapse:collapse;background:#f6e6bd;color:#2a1a05;text-align:left;font-size:.92em}
 td{padding:calc(var(--z)*3) calc(var(--z)*10);border-bottom:1px solid #d9c48c}td+td{text-align:right}
 tr:last-child td{border:0;background:#ffd866;font-weight:700;font-size:1.1em}.bad{color:#b3170e}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--z)*14)}.two .big{background:#dfe6ff;font-size:calc(var(--z)*18);box-shadow:0 0 0 calc(var(--z)*3) #16101f,inset 0 calc(var(--z)*-5) #9fb0e6}
+#ui>.big+.two{margin-top:calc(var(--z)*16)}.paused #cv{filter:brightness(.42)}
+.link{display:block;width:100%;padding:calc(var(--z)*7) 0;background:none;box-shadow:none;color:#fff;font-size:calc(var(--z)*17);text-decoration:underline}.link:hover{background:#24348a}
 .aha{display:grid;grid-template-columns:calc(var(--z)*62) 1fr;gap:calc(var(--z)*10);align-items:center;padding:calc(var(--z)*9);background:#5a2bb0;text-align:left;font-size:.92em}
 .aha .ic{justify-self:center}.aha b{display:block;color:#ffd23a;font-weight:700}
 .sq{position:absolute;top:calc(var(--z)*8);display:grid;place-content:center;width:calc(var(--z)*44);height:calc(var(--z)*40);background:#101b4d;box-shadow:0 0 0 calc(var(--z)*3) #16101f}.sq:hover{background:#24348a}
-#mute{right:calc(var(--z)*10)}#again{left:calc(var(--z)*10)}.sq svg{width:calc(var(--z)*25);display:block;shape-rendering:crispEdges}
+#mute{right:calc(var(--z)*10)}#home{left:calc(var(--z)*10)}.sq svg{width:calc(var(--z)*25);display:block;shape-rendering:crispEdges}
 #live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #turn{position:absolute;inset:0;display:none;place-content:center;padding:20px;text-align:center;background:#101b4d;font-size:24px}
 @media(max-height:400px) and (orientation:landscape){#turn{display:grid}}
@@ -45,7 +48,7 @@ tr:last-child td{border:0;background:#ffd866;font-weight:700;font-size:1.1em}.ba
 </head><body>
 <canvas id="cv" role="img" aria-label="A pile of coins with hands reaching for it from four sides"></canvas>
 <main id="ui"><h1>Hands Off My Loot!</h1><p>Loading…</p></main>
-<button id="again" class="sq" type="button" aria-label="Restart" title="Restart (R)" hidden></button>
+<button id="home" class="sq" type="button" aria-label="Pause and menu" title="Menu (Esc)" hidden></button>
 <button id="mute" class="sq" type="button" aria-label="Sound" title="Sound (M)" aria-pressed="true"></button>
 <div id="live" aria-live="assertive"></div>
 <div id="turn">Turn your phone upright to play.</div>
@@ -475,24 +478,22 @@ const STORY = [
   ['hoodie', [], ['parcel', 'drain']],
   ['dinner', [], ['drain', 'refund', 'parcel']],
   ['candle', ['gift'], ['drain30', 'refund', 'parcel']],
-  ['late', [], ['drain', 'parcel', 'drain30']],
-  ['dinner', ['rent'], ['parcel', 'drain30', 'refund']],
-  ['late', [], ['drain', 'parcel', 'refund', 'drain30']],
+  ['late', [], ['drain', 'parcel', 'drain30', 'refund']],
+  ['dinner', ['rent'], ['parcel', 'drain30', 'refund', 'drain']],
+  ['late', [], ['drain', 'parcel', 'refund', 'drain30', 'refund']],
 ];
-const FAKE_FROM = 5;                       // from this row on, some traps wear green gloves
 const mixed = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-function makeRound() {                     // a list of hands: { k: kind, order: which sale it belongs to, fake: wears a green glove }
+function makeRound() {                     // a list of hands: { k: kind, order: which sale it belongs to }. The glove colour always tells the truth: only thieves are red
   const q = [{ k: 'drain', order: -1 }];
   STORY.forEach(([sale, extra, traps], o) => {
-    const fakes = o < FAKE_FROM ? 0 : o === FAKE_FROM ? 1 : 2;
     q.push({ k: sale === 'late' ? 'hoodie' : sale, order: o });
-    const bills = mixed([...BILLS[sale], ...extra]).map((k) => ({ k, order: o })), bad = mixed(traps).map((k, i) => ({ k, order: -1, fake: i < fakes }));
+    const bills = mixed([...BILLS[sale], ...extra]).map((k) => ({ k, order: o })), bad = mixed(traps).map((k) => ({ k, order: -1 }));
     const rest = o === 0 ? [bills[0], bad[0], ...bills.slice(1)] : mixed([...bills, ...bad]); q.push(...rest);
   });
   return q;
 }
 // how hard it is at point p of the round (0 to 1): seconds a hand needs, seconds between hands, hands at once
-const pace = (p) => ({ reach: 2.9 - 1.15 * p, gap: 1.3 - 0.58 * p, most: p < 0.22 ? 2 : p < 0.6 ? 3 : 4 });
+const pace = (p) => ({ reach: 2.9 - 0.95 * p - 0.8 * p * p, gap: 1.3 - 0.5 * p - 0.24 * p * p, most: p < 0.22 ? 2 : p < 0.6 ? 3 : 4 });
 const rankOf = (kept, best) => (kept <= 0 ? 'D' : kept >= best * 0.97 ? 'S' : kept >= best * 0.7 ? 'A' : kept >= best * 0.4 ? 'B' : 'C');
 </script>
 <script>
@@ -552,7 +553,14 @@ function money(loot, scared) {
 const TOP = 112;                           // the top of the play area, under the score
 const reachX = () => Math.min(C - 34, 240);
 const UP = () => Math.max(TOP + 52, cy - 216), DOWN = () => Math.min(H - 14, cy + 262);
-const side = (i) => [
+// On a phone there is no room for level arms, so hands come from the four corners: 0 top left, 1 top right, 2 bottom right, 3 bottom left. The boss keeps the top.
+const tall = () => C < 230;
+function corner(i) {
+  const l = i === 0 || i === 3 ? -1 : 1, up = i < 2, fx = C + l * (C - 40), fy = title4() ? cy - 78 : up ? Math.max(TOP + 110, cy - 185) : Math.min(H - 62, cy + 205);
+  const x = fx - l * 8, y = fy - (up ? 24 : 34), ex = C + l * 48, ey = cy + (up ? -40 : 46); return { x, y, ex, ey, fx, fy, a: Math.atan2(ey - y, ex - x), sx: 0, gy: up ? fy - 82 : fy + 30, l };
+}
+const title4 = () => mode === 'title';
+const side = (i) => tall() && !(boss && i === 0) ? corner(title4() && i === 3 ? 0 : i) : [
   { x: C, y: UP() - 10, ex: C, ey: cy - 66, fx: C, fy: UP(), a: Math.PI / 2, sx: 1 },
   { x: C + reachX() - 16, y: cy + 8, ex: C + 60, ey: cy + 8, fx: C + reachX(), fy: cy + 34, a: Math.PI, sx: 0 },
   { x: C, y: DOWN() - 42, ex: C, ey: cy + 56, fx: C, fy: DOWN(), a: -Math.PI / 2, sx: 1 },
@@ -561,19 +569,19 @@ const side = (i) => [
 const tip = (i, p) => { const s = side(i); return { x: lerp(s.x, s.ex, p), y: lerp(s.y, s.ey, p) }; };
 function arm(i, p, type, size = 1, wob = 0) {      // sleeve + hand, p = how far it has reached
   const s = side(i), e = tip(i, p), [m, d, l] = GLOVE[type], L = Math.hypot(e.x - s.x, e.y - s.y), w = 13 * size;
-  g.save(); g.translate(Math.round(s.x), Math.round(s.y)); g.rotate(s.a + wob); if (i === 1) g.scale(1, -1);
+  g.save(); g.translate(Math.round(s.x), Math.round(s.y)); g.rotate(s.a + wob); if (Math.cos(s.a) < -0.01) g.scale(1, -1);
   R(K, -8, -w / 2 - 3, L + 4, w + 6); R(m, -8, -w / 2, L + 4, w); R(l, -8, -w / 2, L + 4, 3); R(d, -8, w / 2 - 4, L + 4, 4); for (let q = 4; q < L - 14; q += 14) R(d, q, -w / 2, 4, w);
   A.drawSpr(g, 'hand_' + type, L - 14 * size, -9 * 2.3 * size, 2.3 * size, { outline: K, ow: 3 }); g.restore();
 }
 function sign(i, type, text, amount, fresh) {      // what this hand wants, next to its owner
   const s = side(i), c = { pay: '#1E7A45', trap: '#C4261B', sale: '#1F5FBF' }[type], size = text.length > 13 ? 12 : 14, w = Math.max(amount.length * 16 + 36, wide(text, size, CAPS) + 14), h = 44;
-  const x = clamp(s.sx ? s.fx + 40 + w / 2 : s.fx, w / 2 + 7, W - w / 2 - 7), y = s.sx ? s.fy - 26 : s.fy - 92, pop = fresh ? 3 : 0;
+  const x = clamp(s.sx ? s.fx + 40 + w / 2 : s.fx, w / 2 + 7, W - w / 2 - 7), y = s.gy ?? (s.sx ? s.fy - 26 : s.fy - 92), pop = fresh ? 3 : 0;
   R(K, x - w / 2 - 3 - pop, y - h / 2 - 3 - pop, w + 6 + pop * 2, h + 6 + pop * 2); R(c, x - w / 2 - pop, y - h / 2 - pop, w + pop * 2, h + pop * 2); R('rgba(255,255,255,.28)', x - w / 2 - pop, y - h / 2 - pop, w + pop * 2, 3);
   J(text, x, y - 11, size, '#fff', CAPS); TX(amount, x + 9, y + 11, 2, type === 'sale' ? 'plainCyan' : 'plainYellow'); A.drawSpr(g, 'mark_' + type, x - amount.length * 8 - 6, y + 10, 2, { anchor: 'c' });
 }
 function owner(i, spr, p, o = {}) {        // the character slides in from its edge
-  const s = side(i), a = 1 - clamp(p / 0.16), dx = [0, 90, 0, -90][i] * a, dy = [-90, 0, 90, 0][i] * a, n = live(spr);
-  SP(n, s.fx + dx, s.fy + dy + (calm ? 0 : Math.floor(t * 5 + i) % 2), fit(spr, o.size || 50), { flip: i === 1 && (spr === 'scoot' || spr === 'horn'), alpha: o.alpha });
+  const s = side(i), a = 1 - clamp(p / 0.16), dx = (s.l ?? [0, 1, 0, -1][i]) * 90 * a, dy = s.l ? 0 : [-90, 0, 90, 0][i] * a, n = live(spr);
+  SP(n, s.fx + dx, s.fy + dy + (calm ? 0 : Math.floor(t * 5 + i) % 2), fit(spr, o.size || 50), { flip: s.fx > C + 1 && (spr === 'scoot' || spr === 'horn'), alpha: o.alpha });
 }
 function slapGlove(x, y, p, a) {           // p 0 to 1: comes down, stays, fades
   const q = clamp(p / 0.25), d = (1 - q) * 70; g.save(); g.globalAlpha = clamp((1 - p) * 4); g.translate(x - Math.cos(a) * d * 0.4, y - d); g.rotate(a - 0.9 + q * 0.9);
@@ -604,7 +612,7 @@ function icon(name, s) { const q = A.spr[name], c = A.canvas(q.w + 2, q.h + 2); 
 'use strict';
 const ui = $('ui'), RULE = 'Slap the red hands. Let the others through.';
 let mode = 'title', loot = START, shown = START, hands = [], queue = [], done = 0, total = 1, wait = 0, paid = new Set(), left = new Set(), seen = new Set();
-let sales = 0, bills = 0, fines = 0, stolen = {}, perfect = 0, streak = 0, topStreak = 0, slaps = 0, boss = null, endT = 0, note = null, demoT = 0, scare = 0, best = null, final = null;
+let paused = false, sales = 0, bills = 0, fines = 0, stolen = {}, perfect = 0, streak = 0, topStreak = 0, slaps = 0, boss = null, endT = 0, note = null, demoT = 0, scare = 0, best = null, final = null;
 try { best = JSON.parse(localStorage.getItem('hands-best')); } catch {}
 const usd = (n) => (n < 0 ? '-$' : '$') + Math.abs(n), spoken = (s) => { $('live').textContent = s; };
 const tell = (s, bad, l = 3.2) => { note = { s, bad, l }; spoken(s); };
@@ -615,12 +623,11 @@ function start() {
   perfect = START + queue.reduce((a, q) => a + ({ sale: 1, pay: -1 }[KINDS[q.k].t] || 0) * KINDS[q.k].n, 0);
   screen('play'); look = 'calm'; Sound.start(); Sound.mood('groove'); Sound.play('slam'); spoken(RULE);
 }
-function freeSide() { const f = [0, 1, 2, 3].filter((i) => !(boss && i === 0) && !hands.some((h) => h.i === i)); return f[Math.floor(Math.random() * f.length)]; }
+function freeSide() { const f = [0, 1, 2, 3].filter((i) => !(boss && (i === 0 || (tall() && i === 1))) && !hands.some((h) => h.i === i)); return f[Math.floor(Math.random() * f.length)]; }
 function add(q, reach, first) {
   const K0 = KINDS[q.k], i = first ? 1 : freeSide(); if (i == null) return false; const fresh = !seen.has(q.k); seen.add(q.k);
-  hands.push({ ...q, i, d: K0, p: 0, st: 'in', x: 0, reach: reach * (fresh ? 1.3 : 1), type: q.fake ? 'pay' : K0.t, hold: first }); Sound.play('slide', 0.9 + Math.random() * 0.3);
-  if (q.fake && !seen.has('fake')) { seen.add('fake'); hands.at(-1).reach *= 1.35; tell('Thieves in green gloves! Read the signs!', true, 5); }
-  else if (fresh && K0.t === 'sale') tell(K0.tip); else if (K0.t === 'pay' && !seen.has('pay')) { seen.add('pay'); hands.at(-1).reach *= 1.2; tell('Green is a fair bill. Let it through.', false, 4); }
+  hands.push({ ...q, i, d: K0, p: 0, st: 'in', x: 0, reach: reach * (fresh ? 1.3 : 1), type: K0.t, hold: first }); Sound.play('slide', 0.9 + Math.random() * 0.3);
+  if (fresh && K0.t === 'sale') tell(K0.tip); else if (K0.t === 'pay' && !seen.has('pay')) { seen.add('pay'); hands.at(-1).reach *= 1.2; tell('Green is a fair bill. Let it through.', false, 4); }
   return true;
 }
 function nextHand() {                      // a bill never comes before its customer has paid
@@ -632,14 +639,14 @@ function resolve(h) {                      // the hand got to the pile
   const { d } = h, s = side(h.i), y = s.fy - (s.sx ? 60 : 20); h.st = 'out'; h.x = 0;
   if (d.t === 'sale') { loot += d.n; sales += d.n; paid.add(h.order); send(h.i, d.n, true); pop('+' + usd(d.n), C, cy - 86, 'cyan', 3); Sound.play('cha'); return; }
   loot -= d.n; send(h.i, d.n, false); h.full = true; pop('-' + usd(d.n), s.fx, y, d.t === 'trap' ? 'red' : 'white', 2);
-  if (d.t === 'pay') { bills += d.n; Sound.play('coin', 0.8); if (!seen.has('t' + h.k) && !(note && note.bad)) { seen.add('t' + h.k); tell(d.tip); } }
+  if (d.t === 'pay') { bills += d.n; if (h.order === -2) perfect -= d.n; Sound.play('coin', 0.8); if (!seen.has('t' + h.k) && !(note && note.bad)) { seen.add('t' + h.k); tell(d.tip); } }
   else rob(h.k, d); check();
 }
 function rob(k0, d) { stolen[k0] = (stolen[k0] || 0) + d.n; streak = 0; scare = 0.8; shake(); Sound.play('lost'); tell(d.tip, true); }
 function check() { if (loot > 0 || mode !== 'play') return; mode = 'broke'; endT = 1.6; look = 'broke'; Sound.mood('low'); Sound.play('lose'); tell('Your money is gone!', true, 9); }
 
 function slap(i) {
-  if (mode !== 'play') return; if (boss && i === 0) return hitBoss();
+  if (mode !== 'play' || paused) return; if (boss && i === 0) return hitBoss();
   const h = hands.find((q) => q.i === i && q.st === 'in' && q.p > 0.05); if (!h) { const e = tip(i, 0.5); gloves.push({ x: e.x, y: e.y, a: side(i).a, p: 0.3 }); Sound.play('tap', 0.7); return; }
   const e = tip(i, h.p), { d } = h; gloves.push({ x: e.x, y: e.y, a: side(i).a + Math.PI / 2, p: 0 });
   if (d.t === 'trap') {
@@ -662,12 +669,13 @@ function hitBoss() {
 function bossTick(d) {
   boss.hurt = Math.max(0, boss.hurt - d); boss.p += d * (boss.rage ? 0.27 : 0.22);
   if (boss.p >= 1) { boss.p = 0.25; loot -= BOSS_BITE; stolen.boss = (stolen.boss || 0) + BOSS_BITE; send(0, 40, false); pop('-' + usd(BOSS_BITE), C, cy - 86, 'red', 3); scare = 0.8; shake(); Sound.play('lost'); check(); }
-  if (wait <= 0 && hands.length < 2) { const k0 = ['card', 'drain', 'refund', 'card', 'parcel'][Math.floor(Math.random() * 5)]; if (add({ k: k0, order: -2, fake: Math.random() < 0.35 }, 2.3)) { wait = 1.5; const h = hands.at(-1); if (h.d.t === 'pay') { h.fake = false; perfect -= h.d.n; } } }
+  if (wait <= 0 && hands.length < 2) { const k0 = ['card', 'drain', 'refund', 'card', 'parcel'][Math.floor(Math.random() * 5)]; if (add({ k: k0, order: -2 }, 2.3)) wait = 1.5; }
 }
 
 // ------------------------------------------------------------ time
 let gloves = [];
 function tick(d) {
+  if (paused) return;
   t += d; tickEffects(d); demoT += d; scare = Math.max(0, scare - d); for (const s of gloves) s.p += d / 0.38; gloves = gloves.filter((s) => s.p < 1);
   shown += clamp(loot - shown, -d * 90, d * 90); if (note && (note.l -= d) <= 0) note = null;
   if (mode === 'title') return; const run = mode === 'play';
@@ -709,18 +717,22 @@ function drawTitle() {                     // the whole game in one loop: red ge
   const q = calm ? 0.55 : (demoT % 3.4) / 3.4, red = q < 0.45 ? q / 0.45 * 0.85 : q < 0.6 ? 0.85 * (1 - (q - 0.45) / 0.15) : 0, green = q < 0.6 ? q / 0.6 : Math.max(0, 1 - (q - 0.6) / 0.18);
   TX('HANDS OFF', C, 78, 4, 'gold'); TX('MY LOOT!', C, 118, 4, 'gold');
   arm(3, red, 'trap'); arm(1, green, 'pay'); owner(3, 'drain0', 1); owner(1, 'chef', 1); money(60, red > 0.6); sign(3, 'trap', '20% OFF!', '-$10'); sign(1, 'pay', 'FOOD BILL', '-$46');
-  if (!calm && q > 0.4 && q < 0.62) { const e = tip(3, 0.85); slapGlove(e.x, e.y, (q - 0.4) / 0.22, Math.PI / 2); if (q > 0.45) TX('SLAP!', e.x + 14, e.y + 52, 3, 'white'); }
-  TX('SLAP!', side(3).fx + 12, cy + 54, 2, 'red'); TX('LET IN', side(1).fx - 18, cy + 54, 2, { fill: ['#B9FFD2', '#35D07A', '#1E8F4E'], out: '#062A14', ext: '#0F5A2E', depth: 1 });
+  if (!calm && q > 0.4 && q < 0.62) { const e = tip(3, 0.85); slapGlove(e.x, e.y, (q - 0.4) / 0.22, side(3).a + Math.PI / 2); if (q > 0.45) TX('SLAP!', e.x + 14, e.y + 52, 3, 'white'); }
+  const ly = tall() ? cy + 18 : cy + 54; TX('SLAP!', side(3).fx + 12, ly, 2, 'red'); TX('LET IN', side(1).fx - 18, ly, 2, { fill: ['#B9FFD2', '#35D07A', '#1E8F4E'], out: '#062A14', ext: '#0F5A2E', depth: 1 });
 }
 
 // ------------------------------------------------------------ cards
 const el = (n, c, x) => { const e = document.createElement(n); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const btn = (x, go) => { const b = el('button', 'big', x); b.type = 'button'; b.onclick = go; return b; };
-function screen(m) { mode = m; $('again').hidden = m !== 'play'; ui.hidden = m === 'play'; gloves = []; resize(); }
+function screen(m) { mode = m; paused = false; document.body.classList.remove('paused'); $('home').hidden = m !== 'play'; ui.hidden = m === 'play'; gloves = []; resize(); }
 function card(b, ...nodes) { ui.replaceChildren(...nodes); ui.hidden = false; resize(); b.focus({ preventScroll: true }); }
 function title() {
   screen('title'); look = 'calm'; note = null; hands = []; pops = []; flying = []; Sound.mood('groove'); const b = btn('Play', start), keys = matchMedia('(hover:hover)').matches;
   card(b, el('p', '', 'Everyone wants your shop’s money. Slap the thieves and keep what you can!'), b, el('p', 'dim', best ? `Your best: $${best} kept` : keys ? 'Click the hands, or use the arrow keys.' : 'Tap a hand to slap it.'));
+}
+function pause(on) {                       // the Home button: stop the round, then carry on, restart or leave
+  if (mode !== 'play' || on === paused) return; paused = on; document.body.classList.toggle('paused', on); if (!on) { ui.hidden = true; return; }
+  const two = el('div', 'two'); two.append(btn('Restart', start), btn('Main menu', title)); const go = btn('Keep playing', () => pause(false)); card(go, el('h1', '', 'PAUSED'), go, two); spoken('Paused');
 }
 function result() {
   const win = mode === 'won', took = Object.values(stolen).reduce((a, n) => a + n, 0), worst = Object.keys(stolen).sort((a, b) => stolen[b] - stolen[a])[0], rec = win && loot > (best || 0), rank = win ? rankOf(loot, perfect) : 'D';
@@ -728,7 +740,7 @@ function result() {
   const T = el('table'), row = (a, n, bad) => { const r = el('tr'); r.append(el('td', '', a), el('td', bad ? 'bad' : '', usd(n))); T.append(r); };
   row('You started with', START); row('Customers paid', sales); row('Fair bills', -bills, 1); if (took) row('Thieves took', -took, 1); if (fines) row('Slapped the wrong hand', -fines, 1); row(loot > 0 ? 'You keep' : 'You have', loot, loot <= 0);
   const a = el('div', 'aha'), x = el('div'), w = worst && KINDS[worst]; x.append(el('b', '', w ? `${w.who} took $${stolen[worst]}` : 'Nobody robbed you!'), w ? w.tip : 'Most of every sale still belongs to someone else.'); a.append(icon(w ? w.s : 'keep', w ? 52 / A.spr[w.s].h : 3), x);
-  const b = btn('Play again', start); card(b, el('p', '', win ? `${rec ? 'New best! ' : ''}${usd(sales)} in sales, and you have $${loot} left. The most possible was $${perfect}.` : `You sold ${usd(sales)}, and still ran out of money.`), T, a, b, el('p', 'dim', 'Example shop. Real numbers differ.'));
+  const b = btn('Play again', start); card(b, el('p', '', win ? `${rec ? 'New best! ' : ''}${usd(sales)} in sales, and you have $${loot} left. The most possible was $${perfect}.` : `You sold ${usd(sales)}, and still ran out of money.`), T, a, b, Object.assign(btn('Main menu', title), { className: 'link' }), el('p', 'dim', 'Example shop. Real numbers differ.'));
   spoken(win ? `You win. You keep ${loot} dollars.` : 'You ran out of money.');
 }
 
@@ -736,21 +748,21 @@ function result() {
 function resize() {
   const w = cv.clientWidth, h = cv.clientHeight, r = Math.min(2.5, devicePixelRatio || 1); if (!w || !h) return;
   z = Math.min(w / 360, h / 640); W = w / z; H = h / z; C = W / 2; k = z * r; const a = Math.round(w * r), b = Math.round(h * r); if (cv.width !== a || cv.height !== b) { cv.width = a; cv.height = b; } document.body.style.setProperty('--z', z + 'px');
-  cy = Math.round(mode === 'title' ? (150 + H - ui.offsetHeight / z - 12) / 2 + 22 : (104 + H) / 2);
+  cy = Math.round(mode === 'title' ? tall() ? H - ui.offsetHeight / z - 86 : (150 + H - ui.offsetHeight / z - 12) / 2 + 22 : (104 + H) / 2);
 }
 cv.addEventListener('pointerdown', (e) => {
-  if (mode !== 'play' || e.button) return; Sound.start(); const x = e.clientX / z, y = e.clientY / z; let hit = -1, near = 1e9;
-  const spots = hands.filter((h) => h.st === 'in').map((h) => [h.i, h.p]); if (boss) spots.push([0, boss.p]);
-  for (const [i, p] of spots) { const s = side(i), q = tip(i, p), lx = q.x - s.fx, ly = q.y - s.fy, u = clamp(((x - s.fx) * lx + (y - s.fy) * ly) / (lx * lx + ly * ly || 1)), d = Math.hypot(x - s.fx - lx * u, y - s.fy - ly * u) - (boss && i === 0 ? 30 : 0), g2 = s.sx ? d : Math.min(d, Math.hypot(x - s.fx, y - s.fy + 92) + 10); if (g2 < near) { near = g2; hit = i; } }
+  if (mode !== 'play' || paused || e.button) return; Sound.start(); const x = e.clientX / z, y = e.clientY / z; let hit = -1, near = 1e9;
+  const spots = hands.filter((h) => h.st === 'in').map((h) => [h.i, h.p, h.d.t === 'trap' ? 0 : 34]); if (boss) spots.push([0, boss.p, 0]);      // a fair hand is only slapped by a tap right on it
+  for (const [i, p, care] of spots) { const s = side(i), q = tip(i, p), lx = q.x - s.fx, ly = q.y - s.fy, u = clamp(((x - s.fx) * lx + (y - s.fy) * ly) / (lx * lx + ly * ly || 1)), d = Math.hypot(x - s.fx - lx * u, y - s.fy - ly * u) - (boss && i === 0 ? 30 : 0), g2 = s.sx ? d : Math.min(d, Math.hypot(x - s.fx, y - (s.gy ?? s.fy - 92)) + 10) + care; if (g2 < near) { near = g2; hit = i; } }
   if (near < 78) return slap(hit); gloves.push({ x, y, a: 0, p: 0.3 }); Sound.play('tap', 0.7);
 });
 const KEYS = { ArrowUp: 0, w: 0, ArrowRight: 1, d: 1, ArrowDown: 2, s: 2, ArrowLeft: 3, a: 3 };
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const q = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (q === 'm') return void $('mute').click(); if (mode === 'title' || mode === 'end') return; if (q === 'r') return start(); if (q === 'Escape') return title();
+  if (q === 'm') return void $('mute').click(); if (mode === 'title' || mode === 'end') return; if (q === 'r') return start(); if (q === 'Escape' || q === 'h') return mode === 'play' ? pause(!paused) : title(); if (paused) return;
   if (q in KEYS) { e.preventDefault(); if (!e.repeat) slap(KEYS[q]); }
 });
-$('again').append(icon('icRedo', 2.2)); $('again').onclick = () => { start(); $('again').blur(); };
+$('home').append(icon('icHome', 2.2)); $('home').onclick = () => { $('home').blur(); pause(!paused); };
 const ico = () => { $('mute').innerHTML = `<svg viewBox="0 0 12 10" aria-hidden="true"><path fill="#fff" d="M1 3h2V2h1V1h1V0h1v10H5V9H4V8H3V7H1z"/>${Sound.isOn() ? '<path fill="#ffd23a" d="M8 3h1v4H8zM10 1h1v8h-1z"/>' : '<path fill="#ff6a5c" d="M8 3h1v1h1v1h1v1h1v1h-1V6h-1V5H9V4H8zM11 3h1v1h-1zM8 6h1v1H8z"/>'}</svg>`; $('mute').setAttribute('aria-pressed', Sound.isOn()); };
 $('mute').onclick = () => { Sound.toggle(); ico(); $('mute').blur(); }; ico();
 let last = 0; function loop(n) { const d = Math.min(0.05, (n - last) / 1000 || 0); last = n; requestAnimationFrame(loop); if (getComputedStyle($('turn')).display === 'none') tick(d); draw(); }
