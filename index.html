@@ -648,15 +648,22 @@ function icon(name, s) { const q = A.spr[name], c = A.canvas(q.w + 2, q.h + 2); 
 const ui = $('ui'), RULE = 'Slap red. Take the cash from blue. Leave green alone.';
 let mode = 'title', loot = START, shown = START, hands = [], queue = [], done = 0, total = 1, wait = 0, paid = new Set(), left = new Set(), seen = new Set();
 let paused = false, sales = 0, bills = 0, fines = 0, stolen = {}, perfect = 0, streak = 0, topStreak = 0, slaps = 0, boss = null, endT = 0, note = null, demoT = 0, scare = 0, best = null, final = null;
-let month = 1, bank = 0, helped = false;                    // every month is faster than the last one; what you kept is safe in the bank
+let month = 1, bank = 0, save = null;                       // every month is faster than the last one; what you kept is safe in the bank. `save` is the month to play next
 let power = 0, saved = 0, lent = 0, asking = false, cover = 0, back = [], event = null, banner = null, dark = 0;      // super slap lights, last-moment bonus, the loan, thieves on their way back, what is going on right now
 try { best = JSON.parse(localStorage.getItem('hands-best-2')); } catch {}
+try { const s = localStorage.getItem('hands-save'), v = s !== null ? JSON.parse(s) : best && { month: best.month + 1, bank: best.bank }; if (v && Number.isInteger(v.month) && v.month > 1 && v.bank >= 0) save = { month: v.month, bank: v.bank }; } catch {}      // a record from before there was a Continue counts as a finished month
+const keep = (v) => { save = v; try { localStorage.setItem('hands-save', JSON.stringify(v)); } catch {} };
 const usd = (n) => (n < 0 ? '-$' : '$') + Math.abs(n), spoken = (s) => { $('live').textContent = s; };
 const tell = (s, bad, l = 3.2) => { note = { s, bad, l }; spoken(s); };
 
 // ------------------------------------------------------------ the round
-function start() { month = 1; bank = 0; helped = false; begin(); }
+function start() { month = 1; bank = 0; begin(); }
 function nextMonth() { month++; begin(); }
+function resume() { month = save.month; bank = save.bank; for (const s of ['pay', 'cash', 'hop', 'super', 'greedy', 'back', ...Object.keys(KINDS)]) seen.add(s); begin(); }      // no lessons twice
+function askNew() {                        // never throw away finished months by accident
+  const no = btn('Keep my game', title), yes = Object.assign(btn('Start over', () => { keep(null); start(); }), { className: 'link' });
+  card(no, el('h1', '', 'START OVER?'), el('p', '', `You are in month ${save.month} with $${save.bank} in the bank. A new game starts at month 1 with $0.`), no, yes); spoken('Start over?');
+}
 function begin() {
   const known = month > 1 ? seen : new Set(); queue = makeRound(month); total = queue.length; done = 0; wait = 0.5; loot = shown = START; hands = []; boss = null; sales = bills = fines = streak = topStreak = slaps = 0; stolen = {}; power = saved = lent = dark = cover = 0; asking = false; back = []; event = banner = null; paid = new Set(); left = new Set(); seen = known; flying = []; pops = []; parts = []; note = null;
   perfect = START + queue.reduce((a, q) => a + ({ sale: 1, pay: -1 }[KINDS[q.k].t] || 0) * KINDS[q.k].n, 0);
@@ -702,7 +709,7 @@ function cashIn(h) {                       // the customer's hand is at the tabl
 function tooSlow(h) { h.st = 'out'; h.x = 0; loot -= WASTED; fines += WASTED; streak = power = 0; dropOrder(h.order); Sound.play('bad'); scare = 0.4; pop('TOO SLOW! -$' + WASTED, C, cy - 86, 'red', 2); tell('Too slow! You made that order for nothing.', true); check(); }
 function dropOrder(o) { left.add(o); queue = queue.filter((q) => q.order !== o || !(++done)); }
 function rob(k0, d) { stolen[k0] = (stolen[k0] || 0) + d.n; streak = power = 0; scare = 0.8; shake(); Sound.play('lost'); tell(d.tip, true); }
-function check() { if (loot > 0 || mode !== 'play' || asking) return; if (!helped) return askLoan(); goBroke(); }
+function check() { if (loot > 0 || mode !== 'play' || asking) return; if (!lent) return askLoan(); goBroke(); }
 function goBroke() { mode = 'broke'; endT = 1.6; look = 'broke'; Sound.mood('low'); Sound.play('lose'); tell('Your money is gone!', true, 9); }
 
 function slap(i) {
@@ -732,11 +739,11 @@ function hop(h) {                          // free shipping never stays where it
   const j = freeSide(); h.hops--; if (j == null) return; const a = side(h.i); h.from = { x: a.fx, y: a.fy }; h.i = j; h.p = 0.1; h.fly = 1; h.reach *= 0.9; Sound.play('throw', 1.2); if (!seen.has('hop')) { seen.add('hop'); h.reach *= 1.25; tell(TRICK.parcel, false, 3); }
 }
 
-// ------------------------------------------------------------ out of money: the bank helps once
+// ------------------------------------------------------------ out of money: the bank helps once a month
 function askLoan() {
   asking = paused = true; hands = hands.filter((h) => h.st !== 'hit'); document.body.classList.add('paused'); Sound.play('lose'); $('home').hidden = true;
-  const back2 = LOAN + LOAN_FEE + Math.max(0, -loot), yes = btn(`Take $${LOAN}`, () => { lent = 1; helped = true; asking = paused = false; document.body.classList.remove('paused'); $('home').hidden = false; ui.hidden = true; loot += LOAN + (cover = Math.max(0, -loot)); shown = 0; hands.forEach((h) => { if (h.d.t === 'trap') { h.st = 'hit'; h.x = 0; } }); if (boss) boss.p = 0.1; wait = 1.2; streak = power = 0; note = null; Sound.play('coins'); pop('+$' + LOAN, C, cy - 86, 'cyan', 3); tell(`Loan taken. You pay back $${back2} at the end.`, false, 4); });
-  const no = Object.assign(btn('Give up', () => { asking = paused = false; document.body.classList.remove('paused'); ui.hidden = true; goBroke(); }), { className: 'link' }); card(yes, el('h1', '', 'OUT OF MONEY!'), el('p', '', `The bank helps only once: $${LOAN} now, and you pay back $${back2} at the end.`), yes, no); spoken(`Out of money. The bank lends you ${LOAN} dollars once.`);
+  const back2 = LOAN + LOAN_FEE + Math.max(0, -loot), yes = btn(`Take $${LOAN}`, () => { lent = 1; asking = paused = false; document.body.classList.remove('paused'); $('home').hidden = false; ui.hidden = true; loot += LOAN + (cover = Math.max(0, -loot)); shown = 0; hands.forEach((h) => { if (h.d.t === 'trap') { h.st = 'hit'; h.x = 0; } }); if (boss) boss.p = 0.1; wait = 1.2; streak = power = 0; note = null; Sound.play('coins'); pop('+$' + LOAN, C, cy - 86, 'cyan', 3); tell(`Loan taken. You pay back $${back2} at the end.`, false, 4); });
+  const no = Object.assign(btn('Give up', () => { asking = paused = false; document.body.classList.remove('paused'); ui.hidden = true; goBroke(); }), { className: 'link' }); card(yes, el('h1', '', 'OUT OF MONEY!'), el('p', '', `The bank helps once a month: $${LOAN} now, and you pay back $${back2} at the end.`), yes, no); spoken(`Out of money. The bank lends you ${LOAN} dollars once.`);
 }
 
 // ------------------------------------------------------------ the boss: the same round, the last hand
@@ -815,7 +822,7 @@ function drawTitle() {                     // the whole game in one loop: red ge
   arm(3, left, red ? 'trap' : 'sale'); arm(1, green, 'pay'); owner(3, red ? 'drain0' : 'you', 1); owner(1, 'chef', 1); if (!red && q < 0.55) { const e = tip(3, left); A.drawSpr(g, 'cash', e.x, e.y - 12, 2.6, { anchor: 'c', outline: K, ow: 3 }); }
   money(60, false); if (red) sign(3, 'trap', '20% OFF!', '-$10'); else sign(3, 'sale', 'DINNER ORDER', '+$100'); sign(1, 'pay', 'FOOD BILL', '-$46');
   const at = red ? [0.4, 0.62] : [0.52, 0.74]; if (!calm && q > at[0] && q < at[1]) { const e = tip(3, red ? 0.85 : 1); slapGlove(e.x, e.y, (q - at[0]) / 0.22, side(3).a + Math.PI / 2); }
-  const ly = tall() ? cy + 18 : cy + 54, X = side(3).fx; TX(red ? 'SLAP!' : 'TAKE IT!', red ? X + 12 : X + 34, ly, 2, red ? 'red' : 'cyan'); TX('LEAVE', side(1).fx - 14, ly, 2, { fill: ['#B9FFD2', '#35D07A', '#1E8F4E'], out: '#062A14', ext: '#0F5A2E', depth: 1 });
+  const ly = tall() ? cy + 18 : cy + 54, X = side(3).fx; TX(red ? 'SLAP!' : 'TAKE IT!', red ? X + 12 : X + 27, ly, 2, red ? 'red' : 'cyan'); TX('LEAVE', side(1).fx - 14, ly, 2, { fill: ['#B9FFD2', '#35D07A', '#1E8F4E'], out: '#062A14', ext: '#0F5A2E', depth: 1 });
 }
 
 // ------------------------------------------------------------ cards
@@ -824,20 +831,20 @@ const btn = (x, go) => { const b = el('button', 'big', x); b.type = 'button'; b.
 function screen(m) { mode = m; paused = false; document.body.classList.remove('paused'); $('home').hidden = m !== 'play'; ui.hidden = m === 'play'; gloves = []; resize(); }
 function card(b, ...nodes) { ui.replaceChildren(...nodes); ui.hidden = false; resize(); b.focus({ preventScroll: true }); }
 function title() {
-  screen('title'); look = 'calm'; note = null; hands = []; pops = []; flying = []; Sound.mood('groove'); const b = btn('Play', start), keys = matchMedia('(hover:hover)').matches;
-  card(b, el('p', '', 'Slap the red thieves. Take the cash from blue. Leave the green bills alone!'), b, el('p', 'dim', best ? `Your best: $${best.bank} saved in ${best.month} month${best.month > 1 ? 's' : ''}` : keys ? 'Click the hands, or use the arrow keys.' : 'One month takes about 2 minutes.'));
+  screen('title'); look = 'calm'; note = null; hands = []; pops = []; flying = []; Sound.mood('groove'); const b = save ? btn(`Continue: Month ${save.month}`, resume) : btn('Play', start), more = save ? [Object.assign(btn('New game', askNew), { className: 'link' })] : [], keys = matchMedia('(hover:hover)').matches;
+  card(b, el('p', '', 'Slap the red thieves. Take the cash from blue. Leave the green bills alone!'), b, ...more, el('p', 'dim', best ? `Your best: $${best.bank} saved in ${best.month} month${best.month > 1 ? 's' : ''}` : keys ? 'Click the hands, or use the arrow keys.' : 'One month takes about 2 minutes.'));
 }
 function pause(on) {                       // the Home button: stop the round, then carry on, restart or leave
   if (mode !== 'play' || on === paused || asking) return; paused = on; document.body.classList.toggle('paused', on); if (!on) { ui.hidden = true; return; }
-  const two = el('div', 'two'); two.append(btn('Restart', start), btn('Main menu', title)); const go = btn('Keep playing', () => pause(false)); card(go, el('h1', '', 'PAUSED'), go, two); spoken('Paused');
+  const two = el('div', 'two'); two.append(btn('Restart', begin), btn('Main menu', title)); const go = btn('Keep playing', () => pause(false)); card(go, el('h1', '', 'PAUSED'), go, two); spoken('Paused');
 }
 function result() {
-  const win = mode === 'won', owe = lent ? LOAN + LOAN_FEE + cover : 0; if (win) loot -= owe; const took = Object.values(stolen).reduce((a, n) => a + n, 0), worst = Object.keys(stolen).sort((a, b) => stolen[b] - stolen[a])[0], before = bank; if (win) bank += Math.max(0, loot); const rec = bank > (best?.bank || 0) && bank > 0, rank = win ? rankOf(loot, perfect) : 'D';
+  const win = mode === 'won', owe = lent ? LOAN + LOAN_FEE + cover : 0; if (win) loot -= owe; const took = Object.values(stolen).reduce((a, n) => a + n, 0), worst = Object.keys(stolen).sort((a, b) => stolen[b] - stolen[a])[0], before = bank; if (win) keep({ month: month + 1, bank: bank += Math.max(0, loot) }); const rec = bank > (best?.bank || 0) && bank > 0, rank = win ? rankOf(loot, perfect) : 'D';
   if (rec) { best = { bank, month }; try { localStorage.setItem('hands-best-2', JSON.stringify(best)); } catch {} } final = { win, rank, perfect }; screen('end'); hands = []; note = null; if (!win) look = 'broke';
   const T = el('table'), row = (a, n, bad) => { const r = el('tr'); r.append(el('td', '', a), el('td', bad ? 'bad' : '', usd(n))); T.append(r); };
   row('You started with', START); row('Customers paid', sales); if (saved) row('Last-moment slaps', saved); if (lent && !win) row('Loan from the bank', LOAN + cover); row('Fair bills', -bills, 1); if (took) row('Thieves took', -took, 1); if (fines) row('Your mistakes', -fines, 1); if (win && owe) row('Fee for the bank loan', LOAN + cover - owe, 1); row(loot > 0 ? 'You keep' : 'You have', loot, loot <= 0);
   const a = el('div', 'aha'), x = el('div'), w = worst && KINDS[worst]; x.append(el('b', '', w ? `${w.who} took $${stolen[worst]}` : 'Nobody robbed you!'), w ? w.tip : 'Most of every sale still belongs to others.'); a.append(icon(w ? w.s : 'keep', w ? 52 / A.spr[w.s].h : 3), x);
-  const b = win ? btn(`Month ${month + 1}: faster!`, nextMonth) : btn('Play again', start), top = rec ? 'New best! ' : ''; if (T.rows.length > 6) T.className = 'many';
+  const b = win ? btn(`Month ${month + 1}: faster!`, nextMonth) : month > 1 ? btn(`Try month ${month} again`, begin) : btn('Play again', start), top = rec ? 'New best! ' : ''; if (T.rows.length > 6) T.className = 'many';
   const line = win ? (loot <= 0 ? `You beat the boss, but you owe the bank ${usd(Math.max(1, -loot))}.` : before ? `${top}$${bank} in the bank.` : `${top}You keep $${loot} of ${usd(sales)}.`) : before ? `${top}You saved $${bank} in ${month - 1} month${month > 2 ? 's' : ''}.` : `You sold ${usd(sales)}, and still ran out.`;
   const foot = el('div', 'foot'); foot.append(Object.assign(btn('Main menu', title), { className: 'link' }), el('p', 'dim', 'Example shop. Real numbers differ.')); card(b, el('p', 'sum', line), T, a, b, foot);
   spoken(win ? `You win. You have ${loot} dollars.` : 'You ran out of money.');
@@ -858,7 +865,7 @@ cv.addEventListener('pointerdown', (e) => {
 const KEYS = { ArrowUp: 0, w: 0, ArrowRight: 1, d: 1, ArrowDown: 2, s: 2, ArrowLeft: 3, a: 3 };
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const q = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (q === 'm') return void $('mute').click(); if (mode === 'title' || mode === 'end') return; if (q === 'r') return start(); if (q === 'Escape' || q === 'h') return mode === 'play' ? pause(!paused) : title(); if (paused) return;
+  if (q === 'm') return void $('mute').click(); if (mode === 'title' || mode === 'end') return; if (q === 'r') return begin(); if (q === 'Escape' || q === 'h') return mode === 'play' ? pause(!paused) : title(); if (paused) return;
   if (q in KEYS) { e.preventDefault(); if (!e.repeat) slap(KEYS[q]); }
 });
 $('home').append(icon('icHome', 2.2)); $('home').onclick = () => { $('home').blur(); pause(!paused); };
